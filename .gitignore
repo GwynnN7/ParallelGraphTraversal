@@ -24,3 +24,6 @@ compile_commands.json
 __pycache__/
 *.pyc
 .venv/
+
+# Local-only tests
+tests/test_graph.cpp

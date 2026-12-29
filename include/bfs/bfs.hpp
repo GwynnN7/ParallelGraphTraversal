@@ -42,7 +42,7 @@ struct BfsResult {
 };
 
 // Populate results starting from Distances
-void populate_bfs_stats(const Graph& graph, BfsResult& result);
+void fill_stats(const Graph& graph, BfsResult& result);
 
 // Utilites to quickly verified algorithm's results
 struct VerifyReport {
@@ -69,7 +69,7 @@ class BfsRegistry {
   public:
     static BfsRegistry& instance();
 
-    void register_algo(BfsAlgoEntry entry);
+    void register_algorithm(BfsAlgoEntry entry);
     const BfsAlgoEntry* find(const std::string& name) const;
 
     const std::vector<BfsAlgoEntry>& all() const { return entries_; }
@@ -80,7 +80,7 @@ class BfsRegistry {
 
 // Helper for static self-registration in each algorithm .cpp / .cu file
 struct BfsAlgoRegistrar {
-    BfsAlgoRegistrar(std::string name, std::string description, bool is_gpu, BfsFunc fn) { BfsRegistry::instance().register_algo(BfsAlgoEntry{std::move(name), std::move(description), is_gpu, std::move(fn)}); }
+    BfsAlgoRegistrar(std::string name, std::string description, bool is_gpu, BfsFunc fn) { BfsRegistry::instance().register_algorithm(BfsAlgoEntry{std::move(name), std::move(description), is_gpu, std::move(fn)}); }
 };
 
 // Reference sequential

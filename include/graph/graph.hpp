@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -54,9 +55,8 @@ class Graph {
     void print_summary(std::ostream& os = std::cout, const std::string& name = "") const;
 
   private:
-    // Variables for Lazy COO
-    mutable bool coo_ready_ = false;
-    mutable std::vector<Edge> coo_cache_;
+    // Lazy COO cache
+    mutable std::optional<std::vector<Edge>> coo_cache;
 };
 
 } // namespace bfs

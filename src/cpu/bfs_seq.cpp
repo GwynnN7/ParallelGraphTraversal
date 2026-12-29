@@ -39,7 +39,7 @@ BfsResult bfs_sequential(const Graph& graph, VertexId source, const BfsConfig& /
     }
     result.elapsed_ms = timer.elapsed_ms();
     result.distances = std::move(distances);
-    populate_bfs_stats(graph, result);
+    fill_stats(graph, result);
     return result;
 }
 

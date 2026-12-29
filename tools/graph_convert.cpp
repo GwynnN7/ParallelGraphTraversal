@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
         bfs::Graph g = bfs::load_edgelist(input_path, directed);
         double load_ms = timer.elapsed_ms();
         g.print_summary(std::cout, input_path);
-        std::cout << "Parsed & built CSR/CSC in " << load_ms << " ms\n";
+        std::cout << "Parsed CSR/CSC in " << load_ms << " ms\n";
 
         timer.start();
         bfs::save_binary(g, output_path);

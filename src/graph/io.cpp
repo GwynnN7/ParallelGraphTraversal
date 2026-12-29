@@ -36,7 +36,7 @@ CSR read_csr(std::ifstream& in) {
     in.read(reinterpret_cast<char*>(csr.row_ptr.data()), static_cast<std::streamsize>(csr.row_ptr.size() * sizeof(EdgeOffset)));
     in.read(reinterpret_cast<char*>(csr.col_idx.data()), static_cast<std::streamsize>(csr.col_idx.size() * sizeof(VertexId)));
     if (!in) {
-        throw std::runtime_error("Corrupted or truncated binary graph file");
+        throw std::runtime_error("Bad binary graph file");
     }
     return csr;
 }
@@ -57,7 +57,7 @@ Graph load_edgelist(const std::string& path, bool directed, bool remove_self_loo
     std::string line;
 
     // Remap graph ids sequentially to avoid holes in the vertices
-    auto get_or_assign = [&](uint64_t raw_id) -> VertexId {
+    auto get_id = [&](uint64_t raw_id) -> VertexId {
         auto it = id_map.find(raw_id);
         if (it != id_map.end()) {
             return it->second;
@@ -93,8 +93,8 @@ Graph load_edgelist(const std::string& path, bool directed, bool remove_self_loo
             continue;
         }
 
-        VertexId u = get_or_assign(raw_u);
-        VertexId v = get_or_assign(raw_v);
+        VertexId u = get_id(raw_u);
+        VertexId v = get_id(raw_v);
         edges.push_back(Edge{u, v});
     }
 

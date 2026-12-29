@@ -91,8 +91,8 @@ Graph make_erdos_renyi(uint32_t n, double avg_degree, bool directed, uint64_t se
 }
 
 Graph make_rmat(uint32_t scale, uint32_t edge_factor, bool directed, uint64_t seed) {
-    if (scale == 0 || scale > 28) {
-        throw std::invalid_argument("R-MAT scale must be in [1, 28]");
+    if (scale == 0 || scale > 20) {
+        throw std::invalid_argument("R-MAT scale must be in [1, 20]");
     }
     const uint32_t n = 1u << scale;
     const size_t m = static_cast<size_t>(n) * edge_factor;

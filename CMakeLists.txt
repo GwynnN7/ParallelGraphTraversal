@@ -216,9 +216,11 @@ target_link_libraries(graph_convert PRIVATE bfs_core)
 # ---------------------------------------------------------------------------
 enable_testing()
 
-add_executable(test_graph tests/test_graph.cpp)
-target_link_libraries(test_graph PRIVATE bfs_core)
-add_test(NAME test_graph COMMAND test_graph)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_graph.cpp")
+    add_executable(test_graph tests/test_graph.cpp)
+    target_link_libraries(test_graph PRIVATE bfs_core)
+    add_test(NAME test_graph COMMAND test_graph)
+endif()
 
 add_executable(test_bfs tests/test_bfs.cpp)
 bfs_link_libs(test_bfs)

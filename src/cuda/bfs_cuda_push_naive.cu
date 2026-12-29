@@ -59,7 +59,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
     const uint32_t grid_size = (num_vertices + block_size - 1) / block_size;
     float elapsed_ms = 0.0f;
 
-    cudaEvent_t start, stop;    
+    cudaEvent_t start, stop;
     CUDA_CHECK(cudaEventCreate(&start));
     CUDA_CHECK(cudaEventCreate(&stop));
     CUDA_CHECK(cudaEventRecord(start));
@@ -85,7 +85,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
     result.distances.resize(num_vertices);
     // Copy the distances updated by the threads on the host memory
     CUDA_CHECK(cudaMemcpy(result.distances.data(), d_distances, num_vertices * sizeof(Distance), cudaMemcpyDeviceToHost));
-    populate_bfs_stats(graph, result);
+    fill_stats(graph, result);
     CUDA_CHECK(cudaFree(d_row_ptr));
     if(num_edges > 0) {
         CUDA_CHECK(cudaFree(d_col_idx));

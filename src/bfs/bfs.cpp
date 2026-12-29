@@ -4,7 +4,7 @@
 
 namespace bfs {
 
-void populate_bfs_stats(const Graph& graph, BfsResult& result) {
+void fill_stats(const Graph& graph, BfsResult& result) {
     uint32_t max_dist = 0;
     uint64_t visited = 0;
     uint64_t edges = 0;
@@ -56,7 +56,7 @@ BfsRegistry& BfsRegistry::instance() {
     return reg;
 }
 
-void BfsRegistry::register_algo(BfsAlgoEntry entry) {
+void BfsRegistry::register_algorithm(BfsAlgoEntry entry) {
     entries_.push_back(std::move(entry));
 }
 

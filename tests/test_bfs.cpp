@@ -13,10 +13,11 @@ void check_known_graphs(const BfsAlgoEntry& algo) {
 
     // Undirected chain: dist(0, i) == i
     {
-        Graph g = gen::make_chain(25, false);
+        constexpr int nodes = 25;
+        Graph g = gen::make_chain(nodes, false);
         BfsResult res = algo.fn(g, 0, cfg);
-        std::vector<Distance> expected(25);
-        for (uint32_t i = 0; i < 25; ++i) {
+        std::vector<Distance> expected(nodes);
+        for (uint32_t i = 0; i < nodes; ++i) {
             expected[i] = i;
         }
         check(verify_distances(expected, res.distances).ok, algo.name + ": chain failed");
@@ -24,20 +25,23 @@ void check_known_graphs(const BfsAlgoEntry& algo) {
 
     // Directed chain from node 4: nodes 0 to 3 must not be visited
     {
-        Graph g = gen::make_chain(10, true);
-        BfsResult res = algo.fn(g, 4, cfg);
+        constexpr int nodes = 10;
+        constexpr int start = 4;
+        Graph g = gen::make_chain(nodes, true);
+        BfsResult res = algo.fn(g, start, cfg);
         std::vector<Distance> expected(10, UNVISITED);
-        for (uint32_t i = 4; i < 10; ++i) {
-            expected[i] = i - 4;
+        for (uint32_t i = start; i < nodes; ++i) {
+            expected[i] = i - start;
         }
         check(verify_distances(expected, res.distances).ok, algo.name + ": directed chain failed");
     }
 
     // Star graph from hub 0: hub=0, all leaves=1
     {
-        Graph g = gen::make_star(64, false);
+        constexpr int nodes = 64;
+        Graph g = gen::make_star(nodes, false);
         BfsResult res = algo.fn(g, 0, cfg);
-        std::vector<Distance> expected(64, 1);
+        std::vector<Distance> expected(nodes, 1);
         expected[0] = 0;
         check(verify_distances(expected, res.distances).ok, algo.name + ": star failed");
     }
@@ -53,15 +57,17 @@ void check_known_graphs(const BfsAlgoEntry& algo) {
                 expected[r * C + c] = r + c;
             }
         }
-        check(verify_distances(expected, res.distances).ok, algo.name + ": grid2d failed");
+        check(verify_distances(expected, res.distances).ok, algo.name + ": grid 2d failed");
     }
 
     // Disconnected components: only first component reachable from 0
     {
-        Graph g = gen::make_disconnected_chains(5, 3);
+        constexpr int nodes = 5;
+        constexpr int components = 3;
+        Graph g = gen::make_disconnected_chains(nodes, components);
         BfsResult res = algo.fn(g, 0, cfg);
-        std::vector<Distance> expected(15, UNVISITED);
-        for (uint32_t i = 0; i < 5; ++i) {
+        std::vector<Distance> expected(nodes * components, UNVISITED);
+        for (uint32_t i = 0; i < nodes; ++i) {
             expected[i] = i;
         }
         check(verify_distances(expected, res.distances).ok, algo.name + ": disconnected failed");
@@ -82,17 +88,19 @@ void test_all_algos() {
     BfsResult ref_er_dir = seq->fn(er_dir, 0, cfg);
     BfsResult ref_rmat = seq->fn(rmat, 0, cfg);
 
+    auto check_random_graphs = [cfg](const BfsAlgoEntry& algo, const Graph& graph, const BfsResult& reference, const std::string& msg) { check(verify_distances(reference.distances, algo.fn(graph, 0, cfg).distances).ok, algo.name + msg); };
+
     for (const auto& algo : BfsRegistry::instance().all()) {
         try {
             check_known_graphs(algo);
             if (algo.name != "seq") {
-                check(verify_distances(ref_er_undir.distances, algo.fn(er_undir, 0, cfg).distances).ok, algo.name + ": ER undirected mismatch");
-                check(verify_distances(ref_er_dir.distances, algo.fn(er_dir, 0, cfg).distances).ok, algo.name + ": ER directed mismatch");
-                check(verify_distances(ref_rmat.distances, algo.fn(rmat, 0, cfg).distances).ok, algo.name + ": R-MAT mismatch");
+                check_random_graphs(algo, er_undir, ref_er_undir, "ER undirected mismatch");
+                check_random_graphs(algo, er_dir, ref_er_dir, "ER directed mismatch");
+                check_random_graphs(algo, rmat, ref_rmat, "R-MAT mismatch");
             }
-            std::cout << "  verified algo: " << algo.name << "\n";
+            std::cout << "  verified algorithm: " << algo.name << "\n";
         } catch (const NotImplementedError&) {
-            std::cout << "  [skip] unimplemented algo: " << algo.name << "\n";
+            std::cout << "  [skip] unimplemented algorithm: " << algo.name << "\n";
         }
     }
 }

@@ -8,9 +8,7 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
-#include <numeric>
 #include <random>
-#include <sstream>
 #include <string>
 #include <vector>
 
@@ -183,7 +181,7 @@ int main(int argc, char** argv) {
 
             // Run the algorithm a few times to warm up the cache
             for (uint32_t w = 0; w < warmup; ++w) {
-                (void)algo->fn(g, src, cfg);
+                algo->fn(g, src, cfg);
             }
 
             double total_ms = 0.0;
@@ -193,7 +191,7 @@ int main(int argc, char** argv) {
                 if (verify && algo_name != "seq") {
                     auto rep = bfs::verify_distances(seq.distances, res.distances);
                     if (!rep.ok) {
-                        std::cerr << "VERIFICATION FAILED for algo=" << algo_name << " source=" << src << " mismatches=" << rep.mismatch_count << " first_vertex=" << rep.first_mismatch_vertex << " expected=" << rep.expected << " actual=" << rep.actual << "\n";
+                        std::cerr << "Verification failed for ALG:" << algo_name << ", SRC:" << src << ", mismatches:" << rep.mismatch_count << " first_vertex:" << rep.first_mismatch_vertex << " expected:" << rep.expected << " actual:" << rep.actual << "\n";
                         return 2;
                     }
                 }
@@ -222,7 +220,7 @@ int main(int argc, char** argv) {
                 }
             }
 
-            std::cout << "algo=" << algo_name << " src=" << src << " avg_ms=" << std::fixed << std::setprecision(3) << (total_ms / runs) << " avg_MTEPS=" << std::setprecision(2) << (total_mteps / runs) << (verify ? " [VERIFIED]" : "") << "\n";
+            std::cout << "ALG:" << algo_name << ", SRC:" << src << ", AVG_MS:" << std::fixed << std::setprecision(3) << (total_ms / runs) << ", AVG_MTEPS:" << std::setprecision(2) << (total_mteps / runs) << "\n";
         }
     } catch (const std::exception& ex) {
         std::cerr << "Error: " << ex.what() << "\n";

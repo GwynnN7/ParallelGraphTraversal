@@ -4,8 +4,6 @@
 
 #include <algorithm>
 #include <iomanip>
-#include <numeric>
-#include <sstream>
 #include <stdexcept>
 
 namespace bfs {
@@ -133,18 +131,18 @@ Graph Graph::from_edges(uint32_t num_vertices, const std::vector<Edge>& raw_edge
 }
 
 const std::vector<Edge>& Graph::coo_edges() const {
-    if (!coo_ready_) {
-        coo_cache_.clear();
-        coo_cache_.reserve(out_csr.num_edges);
+    if (!coo_cache.has_value()) {
+        std::vector<Edge> edges;
+        edges.reserve(out_csr.num_edges);
         for (uint32_t u = 0; u < out_csr.num_vertices; ++u) {
             // Add the edges for the COO representation
             for (EdgeOffset i = out_csr.row_ptr[u]; i < out_csr.row_ptr[u + 1]; ++i) {
-                coo_cache_.push_back(Edge{u, out_csr.col_idx[i]});
+                edges.push_back(Edge{u, out_csr.col_idx[i]});
             }
         }
-        coo_ready_ = true;
+        coo_cache = std::move(edges);
     }
-    return coo_cache_;
+    return *coo_cache;
 }
 
 EdgeOffset Graph::max_out_degree() const {
@@ -163,8 +161,8 @@ double Graph::avg_out_degree() const {
 }
 
 void Graph::print_summary(std::ostream& os, const std::string& name) const {
-    os << "Graph" << (name.empty() ? "" : " [" + name + "]") << ": V=" << num_vertices() << ", E=" << num_edges() << " (" << (directed ? "directed" : "undirected") << ")"
-       << ", avg_deg=" << std::fixed << std::setprecision(2) << avg_out_degree() << ", max_deg=" << max_out_degree() << "\n";
+    os << "Graph" << (name.empty() ? "" : " [" + name + "]") << ": V=" << num_vertices() << ", E=" << num_edges() << " (" << (directed ? "directed" : "undirected") << ")\n";
+    os << "Degree (Avg/Max): " << std::fixed << std::setprecision(2) << avg_out_degree() << " / " << max_out_degree() << "\n";
 }
 
 } // namespace bfs

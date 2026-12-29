@@ -1,0 +1,26 @@
+# Build directories
+build/
+build-*/
+cmake-build-*/
+
+# Datasets and experiment outputs
+data/
+results/
+*.bfsbin
+*.csv
+
+# Editor / IDE / Local tools
+.vscode/
+.idea/
+.cache/
+.agents/
+.aws/
+.codex/
+*.swp
+*.swo
+compile_commands.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/

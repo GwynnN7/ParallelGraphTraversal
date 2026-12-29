@@ -1,0 +1,11 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 600
+SeparateDefinitionBlocks: Always
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+InsertBraces: true
+PointerAlignment: Left
+IncludeBlocks: Regroup
+SortIncludes: CaseSensitive

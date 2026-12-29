@@ -11,7 +11,7 @@ Project repository for **Accelerated Computing** (A.A. 2026/2027, University of 
 │   ├── graph/               # Types (uint32_t), CSR/CSC/COO Graph, SNAP/binary I/O, generators
 │   ├── bfs/                 # Common BFS interface, algorithm registry, verifier
 │   ├── gpu/                 # CUDA error-check macro
-│   └── utils/               # WallTimer & CSV writer
+│   └── utils/               # Timer & CSV writer
 ├── src/
 │   ├── graph/               # Graph CSR/CSC builder, SNAP/MTX parser, binary cache, generators
 │   ├── bfs/                 # Registry, stats, distance verifier

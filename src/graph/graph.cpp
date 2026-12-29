@@ -78,22 +78,18 @@ CSR build_csr_from_edges(uint32_t num_vertices, const std::vector<Edge>& edges, 
         return csr;
     }
 
-    std::vector<EdgeOffset> new_row_ptr(static_cast<size_t>(num_vertices) + 1, 0);
-    std::vector<VertexId> new_col_idx;
-    new_col_idx.reserve(csr.col_idx.size());
-
+    EdgeOffset write_pos = 0;
     for (uint32_t u = 0; u < num_vertices; ++u) {
         auto beg = csr.col_idx.begin() + csr.row_ptr[u];
         auto end = csr.col_idx.begin() + csr.row_ptr[u + 1];
+        csr.row_ptr[u] = write_pos;
         std::sort(beg, end);
         auto unique_end = std::unique(beg, end);
-        new_col_idx.insert(new_col_idx.end(), beg, unique_end);
-        new_row_ptr[u + 1] = static_cast<EdgeOffset>(new_col_idx.size());
+        write_pos = static_cast<EdgeOffset>(std::copy(beg, unique_end, csr.col_idx.begin() + write_pos) - csr.col_idx.begin());
     }
-
-    csr.row_ptr = std::move(new_row_ptr);
-    csr.col_idx = std::move(new_col_idx);
-    csr.num_edges = static_cast<uint32_t>(csr.col_idx.size());
+    csr.row_ptr[num_vertices] = write_pos;
+    csr.col_idx.resize(write_pos);
+    csr.num_edges = write_pos;
     return csr;
 }
 

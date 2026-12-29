@@ -8,6 +8,9 @@
 namespace bfs {
 
 BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) {
+#ifndef BFS_HAS_OPENMP
+    return bfs_sequential(graph, source, cfg);
+#else
     if (source >= graph.num_vertices()) {
         throw std::out_of_range("Invalid source vertex");
     }
@@ -26,11 +29,7 @@ BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) 
 
     CSR const& csr = graph.out();
 
-    // Setup OpenMP
-    if (cfg.omp_threads > 0) {
-        omp_set_num_threads(cfg.omp_threads);
-    }
-
+    // Setup OpenMP schedule and thread count
     omp_sched_t kind = omp_sched_static;
     if (cfg.omp_schedule == "dynamic") {
         kind = omp_sched_dynamic;
@@ -39,7 +38,7 @@ BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) 
     }
     omp_set_schedule(kind, cfg.omp_chunk);
 
-    const int num_threads = omp_get_max_threads();
+    const int num_threads = (cfg.omp_threads > 0) ? cfg.omp_threads : omp_get_max_threads();
 
     // Initialize counts (number of visited nodes) and offsets (starting indices of each thread)
     std::vector<size_t> counts(num_threads, 0);
@@ -50,7 +49,7 @@ BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) 
     BfsResult result;
 
     // Start the parallel section
-#pragma omp parallel
+#pragma omp parallel num_threads(num_threads)
     {
         const int tid = omp_get_thread_num();
         std::vector<VertexId> local_next;
@@ -58,16 +57,16 @@ BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) 
         while (!current_frontier.empty()) {
             const Distance next_distance = level + 1;
 
-            // Distribute current frontier nodes across OpenMP threads
-#pragma omp for schedule(runtime)
+            // Distribute current frontier nodes across OpenMP threads (nowait to avoid a double barrier)
+#pragma omp for schedule(runtime) nowait
             for (size_t i = 0; i < current_frontier.size(); ++i) {
                 VertexId u = current_frontier[i];
                 VertexId const* neighbors_begin = csr.neighbors_begin(u);
                 VertexId const* neighbors_end = csr.neighbors_end(u);
 
-                // Foreach connected unvisited node, atomically update its distance and only the winner thread adds it to its local next frontier
+                // Foreach connected unvisited node, atomically check and update its distance and only the winner thread adds the node to its local next frontier
                 for (VertexId const* v = neighbors_begin; v != neighbors_end; ++v) {
-                    if (distances[*v] == UNVISITED) {
+                    if (__atomic_load_n(&distances[*v], __ATOMIC_RELAXED) == UNVISITED) {
                         Distance expected = UNVISITED;
                         if (__atomic_compare_exchange_n(&distances[*v], &expected, next_distance, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
                             local_next.push_back(*v);
@@ -111,6 +110,7 @@ BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) 
     result.distances = std::move(distances);
     populate_bfs_stats(graph, result);
     return result;
+#endif
 }
 
 namespace {

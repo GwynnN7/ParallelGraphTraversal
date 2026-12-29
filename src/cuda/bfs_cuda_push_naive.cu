@@ -13,7 +13,7 @@ namespace bfs {
         if (u >= num_vertices || distances[u] != level) return;
 
         // Foreach node at distance `level`, update the distance of each unvisited connected node
-        for (VertexId offset = row_ptr[u]; offset < row_ptr[u + 1]; ++offset) {
+        for (EdgeOffset offset = row_ptr[u]; offset < row_ptr[u + 1]; ++offset) {
             VertexId v = col_idx[offset];
             if (distances[v] == UNVISITED) {
                 distances[v] = level + 1;
@@ -28,8 +28,8 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
     }
 
     const CSR& out_csr = graph.out();
-    const uint32_t num_vertices = out_csr.num_vertices;
-    const uint32_t num_edges = out_csr.num_edges;
+    const VertexId num_vertices = out_csr.num_vertices;
+    const EdgeOffset num_edges = out_csr.num_edges;
 
     // Create device pointers
     EdgeOffset* d_row_ptr = nullptr;
@@ -50,7 +50,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
     if(num_edges > 0) {
         CUDA_CHECK(cudaMemcpy(d_col_idx, out_csr.col_idx.data(), num_edges * sizeof(VertexId), cudaMemcpyHostToDevice));
     }
-    CUDA_CHECK(cudaMemset(d_changed, 0, sizeof(uint32_t)));
+    static_assert(UNVISITED == static_cast<Distance>(-1), "UNVISITED has to be 0xFF");
     CUDA_CHECK(cudaMemset(d_distances, 0xFF, num_vertices * sizeof(Distance)));
     Distance initial_distance = 0;
     CUDA_CHECK(cudaMemcpy(d_distances + source, &initial_distance, sizeof(Distance), cudaMemcpyHostToDevice));

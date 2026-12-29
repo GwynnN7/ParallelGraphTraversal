@@ -29,10 +29,10 @@ cmake -S . -B build -DBFS_GPU_BACKEND=OFF         # on CPU
 ./build/bfs_bench --list-algos
 
 # Convert a SNAP edge list into a binary CSR/CSC file
-./build/graph_convert data/roadNet-CA.txt data/roadNet-CA.bfsbin
+./build/graph_convert <path_to_input_file>.txt <path_to_output_file>.bfsbin
 
 # Run & verify a BFS implementation on a synthetic or real graph
-./build/bfs_bench --gen rmat:14:16 --algo seq --runs 5 --csv results/bench.csv
+./build/bfs_bench --gen grid:100x100 --algo seq --runs 5 --csv results/bench.csv
 ./build/bfs_bench --gen rmat:14:16 --algo omp --verify --omp-threads 6 --omp-schedule dynamic
 ```
 
@@ -56,7 +56,6 @@ cmake -S . -B build -DBFS_GPU_BACKEND=OFF         # on CPU
 │   └── graph_convert.cpp    # Offline converter: SNAP .txt / .mtx -> .bfsbin
 ├── tests/
 │   ├── test_runner.hpp      # Minimal test framework
-│   ├── test_graph.cpp       # Graph / I/O / generator unit tests
 │   └── test_bfs.cpp         # BFS correctness tests
 └── scripts/
     └── plot_results.py      # Starter script for CSV analysis

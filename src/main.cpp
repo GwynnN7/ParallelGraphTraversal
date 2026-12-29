@@ -40,6 +40,7 @@ std::vector<bfs::VertexId> pick_sources(const bfs::Graph& g, uint32_t k, uint64_
     std::vector<bfs::VertexId> candidates;
     candidates.reserve(g.num_vertices());
     for (uint32_t u = 0; u < g.num_vertices(); ++u) {
+        // Add as source candidates only nodes connected to something
         if (g.out().degree(u) > 0) {
             candidates.push_back(u);
         }
@@ -148,6 +149,7 @@ int main(int argc, char** argv) {
     try {
         bfs::Timer io_timer;
         bfs::Graph g = !graph_path.empty() ? bfs::load_graph(graph_path, directed) : bfs::gen::make_from_spec(gen_spec, directed, seed);
+
         std::string graph_label = !graph_path.empty() ? graph_path : gen_spec;
         g.print_summary(std::cout, graph_label);
         std::cout << "Graph ready in " << std::fixed << std::setprecision(2) << io_timer.elapsed_ms() << " ms\n";
@@ -174,11 +176,12 @@ int main(int argc, char** argv) {
                 return 1;
             }
 
-            bfs::BfsResult oracle;
+            bfs::BfsResult seq;
             if (verify && algo_name != "seq") {
-                oracle = bfs::bfs_sequential(g, src, cfg);
+                seq = bfs::bfs_sequential(g, src, cfg);
             }
 
+            // Run the algorithm a few times to warm up the cache
             for (uint32_t w = 0; w < warmup; ++w) {
                 (void)algo->fn(g, src, cfg);
             }
@@ -188,7 +191,7 @@ int main(int argc, char** argv) {
             for (uint32_t r = 0; r < runs; ++r) {
                 bfs::BfsResult res = algo->fn(g, src, cfg);
                 if (verify && algo_name != "seq") {
-                    auto rep = bfs::verify_distances(oracle.distances, res.distances);
+                    auto rep = bfs::verify_distances(seq.distances, res.distances);
                     if (!rep.ok) {
                         std::cerr << "VERIFICATION FAILED for algo=" << algo_name << " source=" << src << " mismatches=" << rep.mismatch_count << " first_vertex=" << rep.first_mismatch_vertex << " expected=" << rep.expected << " actual=" << rep.actual << "\n";
                         return 2;

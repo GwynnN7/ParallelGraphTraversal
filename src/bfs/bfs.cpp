@@ -11,6 +11,7 @@ void populate_bfs_stats(const Graph& graph, BfsResult& result) {
 
     const auto& csr = graph.out();
     const uint32_t n = std::min<uint32_t>(csr.num_vertices, static_cast<uint32_t>(result.distances.size()));
+    // Calculate the number of visited vertices and traversed edges
     for (uint32_t u = 0; u < n; ++u) {
         Distance d = result.distances[u];
         if (d != UNVISITED) {
@@ -35,6 +36,7 @@ VerifyReport verify_distances(const std::vector<Distance>& expected, const std::
         return report;
     }
 
+    // Check that each node's distance correspond to the expected one
     for (size_t i = 0; i < expected.size(); ++i) {
         if (expected[i] != actual[i]) {
             if (report.ok) {

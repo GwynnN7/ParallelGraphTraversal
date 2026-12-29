@@ -18,8 +18,10 @@ struct CSR {
 
     EdgeOffset degree(VertexId u) const { return row_ptr[u + 1] - row_ptr[u]; }
 
+    // Get the index of the first neighbor of `u`
     const VertexId* neighbors_begin(VertexId u) const { return col_idx.data() + row_ptr[u]; }
 
+    // Get the index of the last neighbor of `u`
     const VertexId* neighbors_end(VertexId u) const { return col_idx.data() + row_ptr[u + 1]; }
 
     bool empty() const { return num_vertices == 0; }
@@ -44,7 +46,7 @@ class Graph {
     // Lazy COO edge list
     const std::vector<Edge>& coo_edges() const;
 
-    // Build CSR (and CSC if directed) from raw edge list.
+    // Build CSR (and CSC if directed) from raw edge list
     static Graph from_edges(uint32_t num_vertices, const std::vector<Edge>& raw_edges, bool directed, bool remove_self_loops = true, bool deduplicate = true);
 
     EdgeOffset max_out_degree() const;
@@ -52,6 +54,7 @@ class Graph {
     void print_summary(std::ostream& os = std::cout, const std::string& name = "") const;
 
   private:
+    // Variables for Lazy COO
     mutable bool coo_ready_ = false;
     mutable std::vector<Edge> coo_cache_;
 };

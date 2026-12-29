@@ -1,5 +1,7 @@
 #include "graph/graph.hpp"
 
+#include "graph/types.hpp"
+
 #include <algorithm>
 #include <iomanip>
 #include <numeric>
@@ -106,6 +108,7 @@ Graph Graph::from_edges(uint32_t num_vertices, const std::vector<Edge>& raw_edge
         if (remove_self_loops && e.src == e.dst) {
             continue;
         }
+        // Add an edge and the reversed one for undirected graphs
         expanded.push_back(e);
         if (!directed) {
             expanded.push_back(Edge{e.dst, e.src});
@@ -118,6 +121,7 @@ Graph Graph::from_edges(uint32_t num_vertices, const std::vector<Edge>& raw_edge
         std::vector<Edge> transposed;
         transposed.reserve(g.out_csr.num_edges);
         for (uint32_t u = 0; u < num_vertices; ++u) {
+            // Add the reversed edges for CSC
             for (EdgeOffset i = g.out_csr.row_ptr[u]; i < g.out_csr.row_ptr[u + 1]; ++i) {
                 transposed.push_back(Edge{g.out_csr.col_idx[i], u});
             }
@@ -133,6 +137,7 @@ const std::vector<Edge>& Graph::coo_edges() const {
         coo_cache_.clear();
         coo_cache_.reserve(out_csr.num_edges);
         for (uint32_t u = 0; u < out_csr.num_vertices; ++u) {
+            // Add the edges for the COO representation
             for (EdgeOffset i = out_csr.row_ptr[u]; i < out_csr.row_ptr[u + 1]; ++i) {
                 coo_cache_.push_back(Edge{u, out_csr.col_idx[i]});
             }

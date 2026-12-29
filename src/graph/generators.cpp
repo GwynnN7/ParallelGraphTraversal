@@ -13,6 +13,7 @@ Graph make_chain(uint32_t n, bool directed) {
     std::vector<Edge> edges;
     if (n > 1) {
         edges.reserve(n - 1);
+        // Link one node to the next
         for (uint32_t i = 0; i + 1 < n; ++i) {
             edges.push_back(Edge{i, i + 1});
         }
@@ -24,6 +25,7 @@ Graph make_star(uint32_t n, bool directed) {
     std::vector<Edge> edges;
     if (n > 1) {
         edges.reserve(n - 1);
+        // Link each node to the node `0`
         for (uint32_t i = 1; i < n; ++i) {
             edges.push_back(Edge{0, i});
         }
@@ -39,9 +41,11 @@ Graph make_grid2d(uint32_t rows, uint32_t cols) {
     for (uint32_t r = 0; r < rows; ++r) {
         for (uint32_t c = 0; c < cols; ++c) {
             uint32_t u = r * cols + c;
+            // Link each node to the one to the bottom (undirected)
             if (c + 1 < cols) {
                 edges.push_back(Edge{u, u + 1});
             }
+            // Link each node to the one on the right (undirected)
             if (r + 1 < rows) {
                 edges.push_back(Edge{u, u + cols});
             }
@@ -54,6 +58,7 @@ Graph make_disconnected_chains(uint32_t comp_size, uint32_t num_components) {
     uint32_t n = comp_size * num_components;
     std::vector<Edge> edges;
     edges.reserve(n);
+    // Create `num_components` disconnected chains
     for (uint32_t c = 0; c < num_components; ++c) {
         uint32_t base = c * comp_size;
         for (uint32_t i = 0; i + 1 < comp_size; ++i) {
@@ -67,11 +72,13 @@ Graph make_erdos_renyi(uint32_t n, double avg_degree, bool directed, uint64_t se
     std::mt19937_64 rng(seed);
     std::uniform_int_distribution<VertexId> dist(0, n > 0 ? n - 1 : 0);
 
+    // Define the number of edges to reach
     size_t target_edges = static_cast<size_t>(std::round(static_cast<double>(n) * avg_degree / (directed ? 1.0 : 2.0)));
 
     std::vector<Edge> edges;
     edges.reserve(target_edges);
     if (n > 1) {
+        // Create an edge linking two random nodes
         for (size_t i = 0; i < target_edges; ++i) {
             VertexId u = dist(rng);
             VertexId v = dist(rng);
@@ -90,7 +97,7 @@ Graph make_rmat(uint32_t scale, uint32_t edge_factor, bool directed, uint64_t se
     const uint32_t n = 1u << scale;
     const size_t m = static_cast<size_t>(n) * edge_factor;
 
-    // Standard Graph500 R-MAT initiator probabilities: a=0.57, b=0.19, c=0.19, d=0.05
+    // Standard Graph500 R-MAT probabilities: a=0.57, b=0.19, c=0.19, d=0.05
     constexpr double a = 0.57;
     constexpr double ab = 0.57 + 0.19;
     constexpr double abc = 0.57 + 0.19 + 0.19;
@@ -103,20 +110,22 @@ Graph make_rmat(uint32_t scale, uint32_t edge_factor, bool directed, uint64_t se
     for (size_t e = 0; e < m; ++e) {
         VertexId u = 0;
         VertexId v = 0;
-        for (uint32_t bit = 0; bit < scale; ++bit) {
+        for (uint32_t step = 0; step < scale; ++step) {
             double p = uni(rng);
-            u <<= 1;
-            v <<= 1;
+            VertexId u_bit = 0;
+            VertexId v_bit = 0;
             if (p < a) {
                 // quadrant (0, 0)
             } else if (p < ab) {
-                v |= 1u; // quadrant (0, 1)
+                v_bit = 1; // quadrant (0, 1)
             } else if (p < abc) {
-                u |= 1u; // quadrant (1, 0)
+                u_bit = 1; // quadrant (1, 0)
             } else {
-                u |= 1u;
-                v |= 1u; // quadrant (1, 1)
+                u_bit = 1;
+                v_bit = 1; // quadrant (1, 1)
             }
+            u = u * 2 + u_bit;
+            v = v * 2 + v_bit;
         }
         edges.push_back(Edge{u, v});
     }

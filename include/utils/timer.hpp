@@ -10,6 +10,7 @@ class Timer {
 
     void start() { start_ = Clock::now(); }
 
+    // Stops the timer and returns the elapsed time
     double elapsed_ms() const {
         auto now = Clock::now();
         return std::chrono::duration<double, std::milli>(now - start_).count();

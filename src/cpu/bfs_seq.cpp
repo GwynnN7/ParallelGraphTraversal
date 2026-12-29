@@ -10,8 +10,10 @@ BfsResult bfs_sequential(const Graph& graph, VertexId source, const BfsConfig& /
         throw std::out_of_range("Invalid source vertex");
     }
     std::vector<Distance> distances(graph.num_vertices(), UNVISITED);
-    std::vector<VertexId> queue(graph.num_vertices());
     distances[source] = 0;
+
+    // Use a simple head-tail FIFO queue
+    std::vector<VertexId> queue(graph.num_vertices());
     queue[0] = source;
     size_t head = 0;
     size_t tail = 1;
@@ -27,6 +29,7 @@ BfsResult bfs_sequential(const Graph& graph, VertexId source, const BfsConfig& /
         VertexId const* neighbors_end = csr.neighbors_end(u);
         const Distance current_distance = distances[u];
 
+        // Foreach connected unvisited node, update its distance and add it to the queue
         for (VertexId const* v = neighbors_begin; v != neighbors_end; ++v) {
             if (distances[*v] == UNVISITED) {
                 distances[*v] = current_distance + 1;

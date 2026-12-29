@@ -8,6 +8,7 @@
 namespace bfs {
 namespace gpu {
 
+// Helper to catch and print any cuda error during execution
 inline void check_cuda_error(cudaError_t err, const char* expr, const char* file, int line) {
     if (err != cudaSuccess) {
         std::ostringstream oss;

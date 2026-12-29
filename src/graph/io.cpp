@@ -10,6 +10,7 @@ namespace bfs {
 
 namespace {
 
+// Magic number and version number for the dumps
 constexpr char BINARY_MAGIC[8] = {'B', 'F', 'S', 'G', 'R', 'A', 'P', 'H'};
 constexpr uint32_t BINARY_VERSION = 1;
 
@@ -26,10 +27,12 @@ void write_csr(std::ofstream& out, const CSR& csr) {
 
 CSR read_csr(std::ifstream& in) {
     CSR csr;
+    // Read the size to allocate memory
     in.read(reinterpret_cast<char*>(&csr.num_vertices), sizeof(csr.num_vertices));
     in.read(reinterpret_cast<char*>(&csr.num_edges), sizeof(csr.num_edges));
     csr.row_ptr.resize(static_cast<size_t>(csr.num_vertices) + 1);
     csr.col_idx.resize(csr.num_edges);
+    // Read the data
     in.read(reinterpret_cast<char*>(csr.row_ptr.data()), static_cast<std::streamsize>(csr.row_ptr.size() * sizeof(EdgeOffset)));
     in.read(reinterpret_cast<char*>(csr.col_idx.data()), static_cast<std::streamsize>(csr.col_idx.size() * sizeof(VertexId)));
     if (!in) {
@@ -53,6 +56,7 @@ Graph load_edgelist(const std::string& path, bool directed, bool remove_self_loo
     std::vector<Edge> edges;
     std::string line;
 
+    // Remap graph ids sequentially to avoid holes in the vertices
     auto get_or_assign = [&](uint64_t raw_id) -> VertexId {
         auto it = id_map.find(raw_id);
         if (it != id_map.end()) {

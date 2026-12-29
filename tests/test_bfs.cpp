@@ -13,7 +13,7 @@ void check_known_graphs(const BfsAlgoEntry& algo) {
 
     // Undirected chain: dist(0, i) == i
     {
-        Graph g = gen::make_chain(25, /*directed=*/false);
+        Graph g = gen::make_chain(25, false);
         BfsResult res = algo.fn(g, 0, cfg);
         std::vector<Distance> expected(25);
         for (uint32_t i = 0; i < 25; ++i) {
@@ -24,7 +24,7 @@ void check_known_graphs(const BfsAlgoEntry& algo) {
 
     // Directed chain from node 4: nodes 0 to 3 must not be visited
     {
-        Graph g = gen::make_chain(10, /*directed=*/true);
+        Graph g = gen::make_chain(10, true);
         BfsResult res = algo.fn(g, 4, cfg);
         std::vector<Distance> expected(10, UNVISITED);
         for (uint32_t i = 4; i < 10; ++i) {
@@ -35,7 +35,7 @@ void check_known_graphs(const BfsAlgoEntry& algo) {
 
     // Star graph from hub 0: hub=0, all leaves=1
     {
-        Graph g = gen::make_star(64, /*directed=*/false);
+        Graph g = gen::make_star(64, false);
         BfsResult res = algo.fn(g, 0, cfg);
         std::vector<Distance> expected(64, 1);
         expected[0] = 0;

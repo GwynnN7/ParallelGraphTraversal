@@ -79,10 +79,18 @@ target_compile_options(bfs_cpu_algos PRIVATE -Wall -Wextra -Wpedantic)
 set(CUDA_SOURCES
     src/cuda/bfs_cuda_push_naive.cu
     src/cuda/bfs_cuda_pull_naive.cu
+    src/cuda/bfs_cuda_push_warp.cu
+    src/cuda/bfs_cuda_pull_warp.cu
+    src/cuda/bfs_cuda_push_frontier.cu
+    src/cuda/bfs_cuda_push_frontier_smem.cu
+    src/cuda/bfs_cuda_push_frontier_warp.cu
+    src/cuda/bfs_cuda_push_frontier_warp_cg.cu
+    src/cuda/bfs_cuda_push_frontier_warp_smem.cu
+    src/cuda/bfs_cuda_push_frontier_warp_cg_smem.cu
 )
 
 set(CUDA_HEADERS
-    include/gpu/cuda_check.cuh
+    include/gpu/cuda_utils.cuh
 )
 
 if(RESOLVED_GPU_BACKEND STREQUAL "CUDA")
@@ -224,4 +232,4 @@ endif()
 
 add_executable(test_bfs tests/test_bfs.cpp)
 bfs_link_libs(test_bfs)
-add_test(NAME test_bfs COMMAND test_bfs)
+add_test(NAME test_bfs COMMAND test_bfs --timings)

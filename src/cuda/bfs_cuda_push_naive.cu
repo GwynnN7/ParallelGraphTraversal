@@ -1,29 +1,33 @@
 #include "bfs/bfs.hpp"
-#include "gpu/cuda_check.cuh"
+#include "gpu/cuda_utils.cuh"
 
 #include <cuda_runtime.h>
 #include <stdexcept>
 
 namespace bfs {
 
-    __global__ void bfs_push_naive_kernel(const EdgeOffset* row_ptr, const VertexId* col_idx, Distance* distances, uint32_t* changed, VertexId num_vertices, Distance level) {
-        VertexId u = blockIdx.x * blockDim.x + threadIdx.x;
+__global__ void bfs_push_naive_kernel(const EdgeOffset* row_ptr, const VertexId* col_idx, Distance* distances, uint32_t* changed, const VertexId num_vertices, const Distance level) {
+    VertexId u = blockIdx.x * blockDim.x + threadIdx.x;
 
-        // Only the threads assigned to nodes at distance `level` can proceed
-        if (u >= num_vertices || distances[u] != level) return;
-
-        // Foreach node at distance `level`, update the distance of each unvisited connected node
-        for (EdgeOffset offset = row_ptr[u]; offset < row_ptr[u + 1]; ++offset) {
-            VertexId v = col_idx[offset];
-            if (distances[v] == UNVISITED) {
-                distances[v] = level + 1;
-                *changed = 1;
-            }
-        }
+    // Only the threads assigned to nodes at distance `level` can proceed
+    if (u >= num_vertices || distances[u] != level) {
+        return;
     }
 
+    EdgeOffset start = row_ptr[u];
+    EdgeOffset end = row_ptr[u + 1];
+    // Foreach node at distance `level`, update the distance of each unvisited connected node
+    for (EdgeOffset offset = start; offset < end; ++offset) {
+        VertexId v = col_idx[offset];
+        if (distances[v] == UNVISITED) {
+            distances[v] = level + 1;
+            *changed = 1;
+        }
+    }
+}
+
 BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConfig& cfg) {
-    if(source >= graph.num_vertices()) {
+    if (source >= graph.num_vertices()) {
         throw std::out_of_range("Invalid source vertex");
     }
 
@@ -39,7 +43,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
 
     // Allocate memory on the device
     CUDA_CHECK(cudaMalloc(&d_row_ptr, (num_vertices + 1) * sizeof(EdgeOffset)));
-    if(num_edges > 0) {
+    if (num_edges > 0) {
         CUDA_CHECK(cudaMalloc(&d_col_idx, num_edges * sizeof(VertexId)));
     }
     CUDA_CHECK(cudaMalloc(&d_distances, num_vertices * sizeof(Distance)));
@@ -47,7 +51,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
 
     // Copy the outgoing CSR adjacency to the device
     CUDA_CHECK(cudaMemcpy(d_row_ptr, out_csr.row_ptr.data(), (num_vertices + 1) * sizeof(EdgeOffset), cudaMemcpyHostToDevice));
-    if(num_edges > 0) {
+    if (num_edges > 0) {
         CUDA_CHECK(cudaMemcpy(d_col_idx, out_csr.col_idx.data(), num_edges * sizeof(VertexId), cudaMemcpyHostToDevice));
     }
     static_assert(UNVISITED == static_cast<Distance>(-1), "UNVISITED has to be 0xFF");
@@ -67,7 +71,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
     uint32_t h_changed = 1;
     Distance level = 0;
     // Continue level by level while at least one vertex is discovered (thread updates d_changed, that gets copied in host's h_changed)
-    while(h_changed) {
+    while (h_changed) {
         h_changed = 0;
         CUDA_CHECK(cudaMemcpy(d_changed, &h_changed, sizeof(uint32_t), cudaMemcpyHostToDevice));
         bfs_push_naive_kernel<<<grid_size, block_size>>>(d_row_ptr, d_col_idx, d_distances, d_changed, num_vertices, level);
@@ -87,7 +91,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
     CUDA_CHECK(cudaMemcpy(result.distances.data(), d_distances, num_vertices * sizeof(Distance), cudaMemcpyDeviceToHost));
     fill_stats(graph, result);
     CUDA_CHECK(cudaFree(d_row_ptr));
-    if(num_edges > 0) {
+    if (num_edges > 0) {
         CUDA_CHECK(cudaFree(d_col_idx));
     }
     CUDA_CHECK(cudaFree(d_distances));
@@ -98,11 +102,7 @@ BfsResult bfs_cuda_push_naive(const Graph& graph, VertexId source, const BfsConf
 }
 
 namespace {
-BfsAlgoRegistrar reg_cuda_push_naive(
-    "cuda_push_naive",
-    "Naive push-based CUDA BFS",
-    true,
-    bfs_cuda_push_naive);
+BfsAlgoRegistrar reg_cuda_push_naive("cuda_push_naive", "Naive push-based CUDA BFS", true, bfs_cuda_push_naive);
 } // namespace
 
 } // namespace bfs

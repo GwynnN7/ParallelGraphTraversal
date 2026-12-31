@@ -1,0 +1,11 @@
+If:
+  PathMatch: .*\.(cu|cuh)$
+CompileFlags:
+  Add:
+    - -xcuda
+    - --nocudainc
+    - --nocudalib
+    - -std=c++17
+    - -Iinclude
+Diagnostics:
+  Suppress: "*"

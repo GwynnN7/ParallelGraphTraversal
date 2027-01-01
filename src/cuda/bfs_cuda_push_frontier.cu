@@ -12,7 +12,6 @@ namespace bfs {
 
 __global__ void bfs_push_frontier_kernel(const EdgeOffset* row_ptr, const VertexId* col_idx, Distance* distances, const VertexId* current_frontier, const uint32_t current_frontier_size, VertexId* next_frontier, uint32_t* next_frontier_size, const Distance level) {
     uint32_t tid = blockIdx.x * blockDim.x + threadIdx.x;
-
     if (tid >= current_frontier_size) {
         return;
     }
@@ -20,7 +19,6 @@ __global__ void bfs_push_frontier_kernel(const EdgeOffset* row_ptr, const Vertex
 
     EdgeOffset start = row_ptr[u];
     EdgeOffset end = row_ptr[u + 1];
-    // Foreach node at distance `level`, update the distance of each unvisited connected node
     // Since the frontier is shared across threads, use atomic operations to check/update the distance and the new frontier size
     for (EdgeOffset offset = start; offset < end; ++offset) {
         VertexId v = col_idx[offset];
@@ -37,24 +35,19 @@ __global__ void bfs_push_frontier_kernel(const EdgeOffset* row_ptr, const Vertex
 }
 
 BfsResult bfs_cuda_push_frontier(const Graph& graph, VertexId source, const BfsConfig& cfg) {
-    if (source >= graph.num_vertices()) {
+    const VertexId num_vertices = graph.num_vertices();
+    const EdgeOffset num_edges = graph.num_edges();
+    if (source >= num_vertices) {
         throw std::out_of_range("Invalid source vertex");
     }
 
-    const CSR& out_csr = graph.out();
-    const VertexId num_vertices = out_csr.num_vertices;
-    const EdgeOffset num_edges = out_csr.num_edges;
-
-    // Create device pointers
     EdgeOffset* d_row_ptr = nullptr;
     VertexId* d_col_idx = nullptr;
     Distance* d_distances = nullptr;
-
     VertexId* d_curr_frontier = nullptr;
     VertexId* d_next_frontier = nullptr;
     uint32_t* d_next_size = nullptr;
 
-    // Allocate memory on the device
     CUDA_CHECK(cudaMalloc(&d_row_ptr, (num_vertices + 1) * sizeof(EdgeOffset)));
     if (num_edges > 0) {
         CUDA_CHECK(cudaMalloc(&d_col_idx, num_edges * sizeof(VertexId)));
@@ -64,7 +57,7 @@ BfsResult bfs_cuda_push_frontier(const Graph& graph, VertexId source, const BfsC
     CUDA_CHECK(cudaMalloc(&d_next_frontier, num_vertices * sizeof(VertexId)));
     CUDA_CHECK(cudaMalloc(&d_next_size, sizeof(uint32_t)));
 
-    // Copy the outgoing CSR adjacency to the device
+    const CSR& out_csr = graph.out();
     CUDA_CHECK(cudaMemcpy(d_row_ptr, out_csr.row_ptr.data(), (num_vertices + 1) * sizeof(EdgeOffset), cudaMemcpyHostToDevice));
     if (num_edges > 0) {
         CUDA_CHECK(cudaMemcpy(d_col_idx, out_csr.col_idx.data(), num_edges * sizeof(VertexId), cudaMemcpyHostToDevice));
@@ -77,9 +70,8 @@ BfsResult bfs_cuda_push_frontier(const Graph& graph, VertexId source, const BfsC
     CUDA_CHECK(cudaMemcpy(d_curr_frontier, &source, sizeof(VertexId), cudaMemcpyHostToDevice));
 
     const uint32_t block_size = cfg.cuda_block_size;
-    uint32_t grid_size;
-    float elapsed_ms = 0.0f;
 
+    float elapsed_ms = 0.0f;
     cudaEvent_t start, stop;
     CUDA_CHECK(cudaEventCreate(&start));
     CUDA_CHECK(cudaEventCreate(&stop));
@@ -88,12 +80,13 @@ BfsResult bfs_cuda_push_frontier(const Graph& graph, VertexId source, const BfsC
     Distance level = 0;
     uint32_t h_curr_size = 1;
     while (h_curr_size > 0) {
-        CUDA_CHECK(cudaMemset(d_next_size, 0x00, sizeof(uint32_t)));
-
-        grid_size = (h_curr_size + block_size - 1) / block_size;
+        CUDA_CHECK(cudaMemset(d_next_size, 0, sizeof(uint32_t)));
+        // Calculate dynamically the size of the grid based on the current frontier size
+        const uint32_t grid_size = (h_curr_size + block_size - 1) / block_size;
         bfs_push_frontier_kernel<<<grid_size, block_size>>>(d_row_ptr, d_col_idx, d_distances, d_curr_frontier, h_curr_size, d_next_frontier, d_next_size, level);
         CUDA_CHECK(cudaGetLastError());
         CUDA_CHECK(cudaMemcpy(&h_curr_size, d_next_size, sizeof(uint32_t), cudaMemcpyDeviceToHost));
+        // Swap the frontiers to avoid a new allocation each time
         std::swap(d_curr_frontier, d_next_frontier);
         ++level;
     }
@@ -105,9 +98,10 @@ BfsResult bfs_cuda_push_frontier(const Graph& graph, VertexId source, const BfsC
     BfsResult result;
     result.elapsed_ms = elapsed_ms;
     result.distances.resize(num_vertices);
-    // Copy the distances updated by the threads on the host memory
     CUDA_CHECK(cudaMemcpy(result.distances.data(), d_distances, num_vertices * sizeof(Distance), cudaMemcpyDeviceToHost));
+
     fill_stats(graph, result);
+
     CUDA_CHECK(cudaFree(d_row_ptr));
     if (num_edges > 0) {
         CUDA_CHECK(cudaFree(d_col_idx));

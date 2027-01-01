@@ -28,13 +28,11 @@ __global__ void bfs_pull_naive_kernel(const EdgeOffset* row_ptr, const VertexId*
 }
 
 BfsResult bfs_cuda_pull_naive(const Graph& graph, VertexId source, const BfsConfig& cfg) {
-    if (source >= graph.num_vertices()) {
+    const VertexId num_vertices = graph.num_vertices();
+    const EdgeOffset num_edges = graph.num_edges();
+    if (source >= num_vertices) {
         throw std::out_of_range("Invalid source vertex");
     }
-
-    const CSR& in_csr = graph.in();
-    const VertexId num_vertices = in_csr.num_vertices;
-    const EdgeOffset num_edges = in_csr.num_edges;
 
     // Create device pointers
     EdgeOffset* d_row_ptr = nullptr;
@@ -50,6 +48,7 @@ BfsResult bfs_cuda_pull_naive(const Graph& graph, VertexId source, const BfsConf
     CUDA_CHECK(cudaMalloc(&d_distances, num_vertices * sizeof(Distance)));
     CUDA_CHECK(cudaMalloc(&d_changed, sizeof(uint32_t)));
 
+    const CSR& in_csr = graph.in();
     // Copy the incoming adjacency (CSC if directed, in_csr if undirected) to the device
     CUDA_CHECK(cudaMemcpy(d_row_ptr, in_csr.row_ptr.data(), (num_vertices + 1) * sizeof(EdgeOffset), cudaMemcpyHostToDevice));
     if (num_edges > 0) {
@@ -88,9 +87,10 @@ BfsResult bfs_cuda_pull_naive(const Graph& graph, VertexId source, const BfsConf
     BfsResult result;
     result.elapsed_ms = elapsed_ms;
     result.distances.resize(num_vertices);
-    // Copy the distances updated by the threads on the host memory
     CUDA_CHECK(cudaMemcpy(result.distances.data(), d_distances, num_vertices * sizeof(Distance), cudaMemcpyDeviceToHost));
+
     fill_stats(graph, result);
+
     CUDA_CHECK(cudaFree(d_row_ptr));
     if (num_edges > 0) {
         CUDA_CHECK(cudaFree(d_col_idx));

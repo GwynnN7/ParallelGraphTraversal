@@ -115,9 +115,8 @@ BfsResult bfs_cuda_push_frontier_smem(const Graph& graph, VertexId source, const
     if (block_size < gpu::WARP_SIZE || block_size % gpu::WARP_SIZE != 0) {
         throw std::runtime_error("Block size must be a multiple of gpu::WARP_SIZE");
     }
-    uint32_t grid_size;
-    float elapsed_ms = 0.0f;
 
+    float elapsed_ms = 0.0f;
     cudaEvent_t start, stop;
     CUDA_CHECK(cudaEventCreate(&start));
     CUDA_CHECK(cudaEventCreate(&stop));
@@ -126,10 +125,10 @@ BfsResult bfs_cuda_push_frontier_smem(const Graph& graph, VertexId source, const
     Distance level = 0;
     uint32_t h_curr_size = 1;
     while (h_curr_size > 0) {
-        CUDA_CHECK(cudaMemset(d_next_size, 0x00, sizeof(uint32_t)));
+        CUDA_CHECK(cudaMemset(d_next_size, 0, sizeof(uint32_t)));
 
         // To make room for all nodes in the frontier, need to take into account size of the frontier instead of the total number of nodes
-        grid_size = (h_curr_size + block_size - 1) / block_size;
+        const uint32_t grid_size = (h_curr_size + block_size - 1) / block_size;
 
         bfs_push_frontier_smem_kernel<<<grid_size, block_size>>>(d_row_ptr, d_col_idx, d_distances, d_curr_frontier, h_curr_size, d_next_frontier, d_next_size, level);
         CUDA_CHECK(cudaGetLastError());

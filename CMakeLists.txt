@@ -87,6 +87,7 @@ set(CUDA_SOURCES
     src/cuda/bfs_cuda_push_frontier_warp_cg.cu
     src/cuda/bfs_cuda_push_frontier_warp_smem.cu
     src/cuda/bfs_cuda_push_frontier_warp_cg_smem.cu
+    src/cuda/bfs_cuda_hybrid.cu
 )
 
 set(CUDA_HEADERS

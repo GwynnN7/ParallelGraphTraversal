@@ -5,16 +5,16 @@
 
 namespace bfs {
 
-using VertexId = uint32_t;
-using EdgeOffset = uint32_t;
-using Distance = uint32_t;
+using vertex_t = uint32_t;
+using edge_t = uint32_t;
+using level_t = uint32_t;
 
-constexpr Distance UNVISITED = std::numeric_limits<Distance>::max();
-constexpr VertexId INVALID_VERTEX = std::numeric_limits<VertexId>::max();
+constexpr level_t UNVISITED = std::numeric_limits<level_t>::max();
+constexpr vertex_t INVALID_VERTEX = std::numeric_limits<vertex_t>::max();
 
 struct Edge {
-    VertexId src;
-    VertexId dst;
+    vertex_t src;
+    vertex_t dst;
 };
 
 } // namespace bfs

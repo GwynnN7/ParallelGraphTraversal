@@ -7,25 +7,25 @@
 
 namespace bfs {
 
-BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) {
+BfsResult bfs_openmp(const Graph& graph, vertex_t source, const BfsConfig& cfg) {
 #ifndef BFS_HAS_OPENMP
     return bfs_sequential(graph, source, cfg);
 #else
     if (source >= graph.num_vertices()) {
         throw std::out_of_range("Invalid source vertex");
     }
-    std::vector<Distance> distances(graph.num_vertices(), UNVISITED);
+    std::vector<level_t> distances(graph.num_vertices(), UNVISITED);
 
     // Setup the two frontiers for the swap
-    std::vector<VertexId> current_frontier;
+    std::vector<vertex_t> current_frontier;
     current_frontier.reserve(graph.num_vertices());
-    std::vector<VertexId> next_frontier;
+    std::vector<vertex_t> next_frontier;
     next_frontier.reserve(graph.num_vertices());
 
     distances[source] = 0;
     // Put the only source in the frontier
     current_frontier.push_back(source);
-    Distance level = 0;
+    level_t level = 0;
 
     CSR const& csr = graph.out();
 
@@ -52,22 +52,22 @@ BfsResult bfs_openmp(const Graph& graph, VertexId source, const BfsConfig& cfg) 
 #pragma omp parallel num_threads(num_threads)
     {
         const int tid = omp_get_thread_num();
-        std::vector<VertexId> local_next;
+        std::vector<vertex_t> local_next;
 
         while (!current_frontier.empty()) {
-            const Distance next_distance = level + 1;
+            const level_t next_distance = level + 1;
 
             // Distribute current frontier nodes across OpenMP threads (nowait to avoid a double barrier)
 #pragma omp for schedule(runtime) nowait
             for (size_t i = 0; i < current_frontier.size(); ++i) {
-                VertexId u = current_frontier[i];
-                VertexId const* neighbors_begin = csr.neighbors_begin(u);
-                VertexId const* neighbors_end = csr.neighbors_end(u);
+                vertex_t u = current_frontier[i];
+                vertex_t const* neighbors_begin = csr.neighbors_begin(u);
+                vertex_t const* neighbors_end = csr.neighbors_end(u);
 
                 // Foreach connected unvisited node, atomically check and update its distance and only the winner thread adds the node to its local next frontier
-                for (VertexId const* v = neighbors_begin; v != neighbors_end; ++v) {
+                for (vertex_t const* v = neighbors_begin; v != neighbors_end; ++v) {
                     if (__atomic_load_n(&distances[*v], __ATOMIC_RELAXED) == UNVISITED) {
-                        Distance expected = UNVISITED;
+                        level_t expected = UNVISITED;
                         if (__atomic_compare_exchange_n(&distances[*v], &expected, next_distance, false, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
                             local_next.push_back(*v);
                         }

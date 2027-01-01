@@ -34,17 +34,17 @@ void print_usage() {
               << "  --list-algos             List all registered BFS algorithms\n";
 }
 
-std::vector<bfs::VertexId> pick_sources(const bfs::Graph& g, uint32_t k, uint64_t seed) {
-    std::vector<bfs::VertexId> candidates;
+std::vector<bfs::vertex_t> pick_sources(const bfs::Graph& g, uint32_t k, uint64_t seed) {
+    std::vector<bfs::vertex_t> candidates;
     candidates.reserve(g.num_vertices());
-    for (uint32_t u = 0; u < g.num_vertices(); ++u) {
+    for (bfs::vertex_t u = 0; u < g.num_vertices(); ++u) {
         // Add as source candidates only nodes connected to something
         if (g.out().degree(u) > 0) {
             candidates.push_back(u);
         }
     }
     if (candidates.empty()) {
-        return g.num_vertices() > 0 ? std::vector<bfs::VertexId>{0} : std::vector<bfs::VertexId>{};
+        return g.num_vertices() > 0 ? std::vector<bfs::vertex_t>{0} : std::vector<bfs::vertex_t>{};
     }
     std::mt19937_64 rng(seed);
     std::shuffle(candidates.begin(), candidates.end(), rng);
@@ -64,7 +64,7 @@ int main(int argc, char** argv) {
     bool directed = false;
     bool verify = false;
     bool has_single_source = false;
-    bfs::VertexId single_source = 0;
+    bfs::vertex_t single_source = 0;
     uint32_t num_sources = 0;
     uint32_t warmup = 1;
     uint32_t runs = 5;
@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
             } else if (arg == "--algo") {
                 algo_name = need(arg);
             } else if (arg == "--source") {
-                single_source = static_cast<bfs::VertexId>(std::stoul(need(arg)));
+                single_source = static_cast<bfs::vertex_t>(std::stoul(need(arg)));
                 has_single_source = true;
             } else if (arg == "--num-sources") {
                 num_sources = static_cast<uint32_t>(std::stoul(need(arg)));
@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
         g.print_summary(std::cout, graph_label);
         std::cout << "Graph ready in " << std::fixed << std::setprecision(2) << io_timer.elapsed_ms() << " ms\n";
 
-        std::vector<bfs::VertexId> sources;
+        std::vector<bfs::vertex_t> sources;
         if (num_sources > 0) {
             sources = pick_sources(g, num_sources, seed);
         } else {
@@ -168,7 +168,7 @@ int main(int argc, char** argv) {
             }
         }
 
-        for (bfs::VertexId src : sources) {
+        for (bfs::vertex_t src : sources) {
             if (src >= g.num_vertices()) {
                 std::cerr << "Source " << src << " out of range [0, " << g.num_vertices() << ")\n";
                 return 1;
@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
                         graph_label,
                         std::to_string(g.num_vertices()),
                         std::to_string(g.num_edges()),
-                        g.directed ? "1" : "0",
+                        g.is_directed() ? "1" : "0",
                         algo_name,
                         std::to_string(src),
                         std::to_string(r),

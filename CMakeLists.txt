@@ -51,6 +51,7 @@ set(CORE_SOURCES
     src/graph/graph.cpp
     src/graph/io.cpp
     src/graph/generators.cpp
+    src/graph/reorder.cpp
     src/bfs/bfs.cpp
 )
 
@@ -88,6 +89,7 @@ set(CUDA_SOURCES
     src/cuda/bfs_cuda_push_frontier_warp_smem.cu
     src/cuda/bfs_cuda_push_frontier_warp_cg_smem.cu
     src/cuda/bfs_cuda_hybrid.cu
+    src/cuda/bfs_cuda_edge.cu
 )
 
 set(CUDA_HEADERS

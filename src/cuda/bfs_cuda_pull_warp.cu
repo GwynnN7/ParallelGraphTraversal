@@ -8,9 +8,9 @@
 
 namespace bfs {
 
-__global__ void bfs_pull_warp_kernel(const EdgeOffset* row_ptr, const VertexId* col_idx, Distance* distances, uint32_t* changed, const VertexId num_vertices, const Distance level) {
+__global__ void bfs_pull_warp_kernel(const edge_t* row_ptr, const vertex_t* col_idx, level_t* distances, uint32_t* changed, const vertex_t num_vertices, const level_t level) {
     // All the 32 threads of a warp are assigned to a node
-    VertexId u = blockIdx.x * (blockDim.x / gpu::WARP_SIZE) + (threadIdx.x / gpu::WARP_SIZE);
+    vertex_t u = blockIdx.x * (blockDim.x / gpu::WARP_SIZE) + (threadIdx.x / gpu::WARP_SIZE);
     // Relative id of the thread in the node
     uint32_t lane = threadIdx.x % gpu::WARP_SIZE;
 
@@ -18,12 +18,12 @@ __global__ void bfs_pull_warp_kernel(const EdgeOffset* row_ptr, const VertexId* 
         return;
     }
 
-    EdgeOffset start = row_ptr[u];
-    EdgeOffset end = row_ptr[u + 1];
+    edge_t start = row_ptr[u];
+    edge_t end = row_ptr[u + 1];
     // Coalesced access to col_idx (the 32 threads of each warp access positions 0..31 | 32..63 | ...)
     // The offset is calculated inside the loop to allow all the threads to reach __any_sync
-    for (EdgeOffset pos = start; pos < end; pos += gpu::WARP_SIZE) {
-        EdgeOffset offset = pos + lane;
+    for (edge_t pos = start; pos < end; pos += gpu::WARP_SIZE) {
+        edge_t offset = pos + lane;
         // Only the working threads check the node's level
         bool found = (offset < end) && (distances[col_idx[offset]] == level);
         if (__any_sync(gpu::FULL_WARP_MASK, found)) {
@@ -37,34 +37,34 @@ __global__ void bfs_pull_warp_kernel(const EdgeOffset* row_ptr, const VertexId* 
     }
 }
 
-BfsResult bfs_cuda_pull_warp(const Graph& graph, VertexId source, const BfsConfig& cfg) {
-    const VertexId num_vertices = graph.num_vertices();
-    const EdgeOffset num_edges = graph.num_edges();
+BfsResult bfs_cuda_pull_warp(const Graph& graph, vertex_t source, const BfsConfig& cfg) {
+    const vertex_t num_vertices = graph.num_vertices();
+    const edge_t num_edges = graph.num_edges();
     if (source >= num_vertices) {
         throw std::out_of_range("Invalid source vertex");
     }
 
-    EdgeOffset* d_row_ptr = nullptr;
-    VertexId* d_col_idx = nullptr;
-    Distance* d_distances = nullptr;
+    edge_t* d_row_ptr = nullptr;
+    vertex_t* d_col_idx = nullptr;
+    level_t* d_distances = nullptr;
     uint32_t* d_changed = nullptr;
 
-    CUDA_CHECK(cudaMalloc(&d_row_ptr, (num_vertices + 1) * sizeof(EdgeOffset)));
+    CUDA_CHECK(cudaMalloc(&d_row_ptr, (num_vertices + 1) * sizeof(edge_t)));
     if (num_edges > 0) {
-        CUDA_CHECK(cudaMalloc(&d_col_idx, num_edges * sizeof(VertexId)));
+        CUDA_CHECK(cudaMalloc(&d_col_idx, num_edges * sizeof(vertex_t)));
     }
-    CUDA_CHECK(cudaMalloc(&d_distances, num_vertices * sizeof(Distance)));
+    CUDA_CHECK(cudaMalloc(&d_distances, num_vertices * sizeof(level_t)));
     CUDA_CHECK(cudaMalloc(&d_changed, sizeof(uint32_t)));
 
     const CSR& in_csr = graph.in();
-    CUDA_CHECK(cudaMemcpy(d_row_ptr, in_csr.row_ptr.data(), (num_vertices + 1) * sizeof(EdgeOffset), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(d_row_ptr, in_csr.row_ptr.data(), (num_vertices + 1) * sizeof(edge_t), cudaMemcpyHostToDevice));
     if (num_edges > 0) {
-        CUDA_CHECK(cudaMemcpy(d_col_idx, in_csr.col_idx.data(), num_edges * sizeof(VertexId), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(d_col_idx, in_csr.col_idx.data(), num_edges * sizeof(vertex_t), cudaMemcpyHostToDevice));
     }
-    static_assert(UNVISITED == static_cast<Distance>(-1), "UNVISITED has to be 0xFF");
-    CUDA_CHECK(cudaMemset(d_distances, 0xFF, num_vertices * sizeof(Distance)));
-    Distance initial_distance = 0;
-    CUDA_CHECK(cudaMemcpy(d_distances + source, &initial_distance, sizeof(Distance), cudaMemcpyHostToDevice));
+    static_assert(UNVISITED == static_cast<level_t>(-1), "UNVISITED has to be 0xFF");
+    CUDA_CHECK(cudaMemset(d_distances, 0xFF, num_vertices * sizeof(level_t)));
+    level_t initial_distance = 0;
+    CUDA_CHECK(cudaMemcpy(d_distances + source, &initial_distance, sizeof(level_t), cudaMemcpyHostToDevice));
 
     const uint32_t block_size = cfg.cuda_block_size;
     if (block_size < gpu::WARP_SIZE || block_size % gpu::WARP_SIZE != 0) {
@@ -82,10 +82,9 @@ BfsResult bfs_cuda_pull_warp(const Graph& graph, VertexId source, const BfsConfi
     CUDA_CHECK(cudaEventRecord(start));
 
     uint32_t h_changed = 1;
-    Distance level = 0;
+    level_t level = 0;
     while (h_changed) {
-        h_changed = 0;
-        CUDA_CHECK(cudaMemcpy(d_changed, &h_changed, sizeof(uint32_t), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemset(d_changed, 0, sizeof(uint32_t)));
         bfs_pull_warp_kernel<<<grid_size, block_size>>>(d_row_ptr, d_col_idx, d_distances, d_changed, num_vertices, level);
         CUDA_CHECK(cudaGetLastError());
         CUDA_CHECK(cudaMemcpy(&h_changed, d_changed, sizeof(uint32_t), cudaMemcpyDeviceToHost));
@@ -99,7 +98,7 @@ BfsResult bfs_cuda_pull_warp(const Graph& graph, VertexId source, const BfsConfi
     BfsResult result;
     result.elapsed_ms = elapsed_ms;
     result.distances.resize(num_vertices);
-    CUDA_CHECK(cudaMemcpy(result.distances.data(), d_distances, num_vertices * sizeof(Distance), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(result.distances.data(), d_distances, num_vertices * sizeof(level_t), cudaMemcpyDeviceToHost));
 
     fill_stats(graph, result);
 

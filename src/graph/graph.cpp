@@ -8,7 +8,53 @@
 
 namespace bfs {
 
-bool CSR::validate(std::string* err) const {
+namespace {
+
+CSR build_csr_from_edges(vertex_t num_vertices, const std::vector<Edge>& edges, bool deduplicate) {
+    CSR csr;
+    csr.row_ptr.assign(static_cast<size_t>(num_vertices) + 1, 0);
+
+    for (const auto& e : edges) {
+        if (e.src >= num_vertices || e.dst >= num_vertices) {
+            throw std::out_of_range("Edge endpoint exceeds num_vertices");
+        }
+        csr.row_ptr[e.src + 1]++;
+    }
+
+    for (vertex_t u = 0; u < num_vertices; ++u) {
+        csr.row_ptr[u + 1] += csr.row_ptr[u];
+    }
+
+    csr.col_idx.resize(csr.row_ptr.back());
+    std::vector<edge_t> cursor = csr.row_ptr;
+    for (const auto& e : edges) {
+        csr.col_idx[cursor[e.src]++] = e.dst;
+    }
+
+    if (!deduplicate) {
+        for (vertex_t u = 0; u < num_vertices; ++u) {
+            std::sort(csr.col_idx.begin() + csr.row_ptr[u], csr.col_idx.begin() + csr.row_ptr[u + 1]);
+        }
+        return csr;
+    }
+
+    edge_t write_pos = 0;
+    for (vertex_t u = 0; u < num_vertices; ++u) {
+        auto beg = csr.col_idx.begin() + csr.row_ptr[u];
+        auto end = csr.col_idx.begin() + csr.row_ptr[u + 1];
+        csr.row_ptr[u] = write_pos;
+        std::sort(beg, end);
+        auto unique_end = std::unique(beg, end);
+        write_pos = static_cast<edge_t>(std::copy(beg, unique_end, csr.col_idx.begin() + write_pos) - csr.col_idx.begin());
+    }
+    csr.row_ptr[num_vertices] = write_pos;
+    csr.col_idx.resize(write_pos);
+    return csr;
+}
+
+} // namespace
+
+bool CSR::validate(const vertex_t num_vertices, const edge_t num_edges, std::string* err) const {
     if (row_ptr.size() != static_cast<size_t>(num_vertices) + 1) {
         if (err) {
             *err = "row_ptr size does not match num_vertices + 1";
@@ -21,13 +67,13 @@ bool CSR::validate(std::string* err) const {
         }
         return false;
     }
-    if (col_idx.size() != num_edges) {
+    if (this->num_edges() != num_edges) {
         if (err) {
             *err = "col_idx size does not match num_edges";
         }
         return false;
     }
-    for (uint32_t u = 0; u < num_vertices; ++u) {
+    for (vertex_t u = 0; u < num_vertices; ++u) {
         if (row_ptr[u] > row_ptr[u + 1]) {
             if (err) {
                 *err = "row_ptr is not non-decreasing";
@@ -35,7 +81,7 @@ bool CSR::validate(std::string* err) const {
             return false;
         }
     }
-    for (VertexId v : col_idx) {
+    for (vertex_t v : col_idx) {
         if (v >= num_vertices) {
             if (err) {
                 *err = "col_idx contains out-of-range vertex";
@@ -46,59 +92,7 @@ bool CSR::validate(std::string* err) const {
     return true;
 }
 
-namespace {
-
-CSR build_csr_from_edges(uint32_t num_vertices, const std::vector<Edge>& edges, bool deduplicate) {
-    CSR csr;
-    csr.num_vertices = num_vertices;
-    csr.row_ptr.assign(static_cast<size_t>(num_vertices) + 1, 0);
-
-    for (const auto& e : edges) {
-        if (e.src >= num_vertices || e.dst >= num_vertices) {
-            throw std::out_of_range("Edge endpoint exceeds num_vertices");
-        }
-        csr.row_ptr[e.src + 1]++;
-    }
-
-    for (uint32_t u = 0; u < num_vertices; ++u) {
-        csr.row_ptr[u + 1] += csr.row_ptr[u];
-    }
-
-    csr.col_idx.resize(csr.row_ptr.back());
-    std::vector<EdgeOffset> cursor = csr.row_ptr;
-    for (const auto& e : edges) {
-        csr.col_idx[cursor[e.src]++] = e.dst;
-    }
-
-    if (!deduplicate) {
-        for (uint32_t u = 0; u < num_vertices; ++u) {
-            std::sort(csr.col_idx.begin() + csr.row_ptr[u], csr.col_idx.begin() + csr.row_ptr[u + 1]);
-        }
-        csr.num_edges = static_cast<uint32_t>(csr.col_idx.size());
-        return csr;
-    }
-
-    EdgeOffset write_pos = 0;
-    for (uint32_t u = 0; u < num_vertices; ++u) {
-        auto beg = csr.col_idx.begin() + csr.row_ptr[u];
-        auto end = csr.col_idx.begin() + csr.row_ptr[u + 1];
-        csr.row_ptr[u] = write_pos;
-        std::sort(beg, end);
-        auto unique_end = std::unique(beg, end);
-        write_pos = static_cast<EdgeOffset>(std::copy(beg, unique_end, csr.col_idx.begin() + write_pos) - csr.col_idx.begin());
-    }
-    csr.row_ptr[num_vertices] = write_pos;
-    csr.col_idx.resize(write_pos);
-    csr.num_edges = write_pos;
-    return csr;
-}
-
-} // namespace
-
-Graph Graph::from_edges(uint32_t num_vertices, const std::vector<Edge>& raw_edges, bool directed, bool remove_self_loops, bool deduplicate) {
-    Graph g;
-    g.directed = directed;
-
+Graph Graph::from_edges(vertex_t num_vertices, const std::vector<Edge>& raw_edges, bool directed, bool remove_self_loops, bool deduplicate) {
     std::vector<Edge> expanded;
     expanded.reserve(directed ? raw_edges.size() : raw_edges.size() * 2);
 
@@ -113,31 +107,32 @@ Graph Graph::from_edges(uint32_t num_vertices, const std::vector<Edge>& raw_edge
         }
     }
 
-    g.out_csr = build_csr_from_edges(num_vertices, expanded, deduplicate);
-
-    if (directed) {
-        std::vector<Edge> transposed;
-        transposed.reserve(g.out_csr.num_edges);
-        for (uint32_t u = 0; u < num_vertices; ++u) {
-            // Add the reversed edges for CSC
-            for (EdgeOffset i = g.out_csr.row_ptr[u]; i < g.out_csr.row_ptr[u + 1]; ++i) {
-                transposed.push_back(Edge{g.out_csr.col_idx[i], u});
-            }
-        }
-        g.in_csc = build_csr_from_edges(num_vertices, transposed, false);
+    CSR out = build_csr_from_edges(num_vertices, expanded, deduplicate);
+    if (!directed) {
+        return Graph(std::move(out));
     }
 
-    return g;
+    std::vector<Edge> transposed;
+    transposed.reserve(out.num_edges());
+    for (vertex_t u = 0; u < num_vertices; ++u) {
+        // Add the reversed edges for CSC
+        for (edge_t i = out.row_ptr[u]; i < out.row_ptr[u + 1]; ++i) {
+            transposed.push_back(Edge{out.col_idx[i], u});
+        }
+    }
+    CSR in = build_csr_from_edges(num_vertices, transposed, false);
+    return Graph(std::move(out), std::move(in), true);
 }
 
-const std::vector<Edge>& Graph::coo_edges() const {
+const COO& Graph::coo() const {
     if (!coo_cache.has_value()) {
-        std::vector<Edge> edges;
-        edges.reserve(out_csr.num_edges);
-        for (uint32_t u = 0; u < out_csr.num_vertices; ++u) {
-            // Add the edges for the COO representation
-            for (EdgeOffset i = out_csr.row_ptr[u]; i < out_csr.row_ptr[u + 1]; ++i) {
-                edges.push_back(Edge{u, out_csr.col_idx[i]});
+        COO edges;
+        edges.src.reserve(n_edges);
+        edges.dest.reserve(n_edges);
+        for (vertex_t u = 0; u < n_vertices; ++u) {
+            for (edge_t i = out_csr.row_ptr[u]; i < out_csr.row_ptr[u + 1]; ++i) {
+                edges.src.push_back(u);
+                edges.dest.push_back(out_csr.col_idx[i]);
             }
         }
         coo_cache = std::move(edges);
@@ -145,19 +140,19 @@ const std::vector<Edge>& Graph::coo_edges() const {
     return *coo_cache;
 }
 
-EdgeOffset Graph::max_out_degree() const {
-    EdgeOffset max_deg = 0;
-    for (uint32_t u = 0; u < out_csr.num_vertices; ++u) {
+edge_t Graph::max_out_degree() const {
+    edge_t max_deg = 0;
+    for (vertex_t u = 0; u < n_vertices; ++u) {
         max_deg = std::max(max_deg, out_csr.degree(u));
     }
     return max_deg;
 }
 
 double Graph::avg_out_degree() const {
-    if (out_csr.num_vertices == 0) {
+    if (n_vertices == 0) {
         return 0.0;
     }
-    return static_cast<double>(out_csr.num_edges) / static_cast<double>(out_csr.num_vertices);
+    return static_cast<double>(n_edges) / static_cast<double>(n_vertices);
 }
 
 void Graph::print_summary(std::ostream& os, const std::string& name) const {

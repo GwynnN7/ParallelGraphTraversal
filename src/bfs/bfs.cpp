@@ -5,15 +5,15 @@
 namespace bfs {
 
 void fill_stats(const Graph& graph, BfsResult& result) {
-    uint32_t max_dist = 0;
+    level_t max_dist = 0;
     uint64_t visited = 0;
     uint64_t edges = 0;
 
     const auto& csr = graph.out();
-    const uint32_t n = std::min<uint32_t>(csr.num_vertices, static_cast<uint32_t>(result.distances.size()));
+    const vertex_t n = std::min<vertex_t>(graph.num_vertices(), static_cast<vertex_t>(result.distances.size()));
     // Calculate the number of visited vertices and traversed edges
-    for (uint32_t u = 0; u < n; ++u) {
-        Distance d = result.distances[u];
+    for (vertex_t u = 0; u < n; ++u) {
+        level_t d = result.distances[u];
         if (d != UNVISITED) {
             ++visited;
             edges += csr.degree(u);
@@ -28,7 +28,7 @@ void fill_stats(const Graph& graph, BfsResult& result) {
     result.levels = (visited > 0) ? (max_dist + 1) : 0;
 }
 
-VerifyReport verify_distances(const std::vector<Distance>& expected, const std::vector<Distance>& actual) {
+VerifyReport verify_distances(const std::vector<level_t>& expected, const std::vector<level_t>& actual) {
     VerifyReport report;
     if (expected.size() != actual.size()) {
         report.ok = false;
@@ -41,7 +41,7 @@ VerifyReport verify_distances(const std::vector<Distance>& expected, const std::
         if (expected[i] != actual[i]) {
             if (report.ok) {
                 report.ok = false;
-                report.first_mismatch_vertex = static_cast<VertexId>(i);
+                report.first_mismatch_vertex = static_cast<vertex_t>(i);
                 report.expected = expected[i];
                 report.actual = actual[i];
             }

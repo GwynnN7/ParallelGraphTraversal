@@ -26,9 +26,9 @@ struct BfsConfig {
 
 // Shared results for BFS algorithms
 struct BfsResult {
-    std::vector<Distance> distances;
+    std::vector<level_t> distances;
     double elapsed_ms = 0.0; // traversal time
-    uint32_t levels = 0;     // max distance + 1
+    level_t levels = 0;     // max distance + 1
     uint64_t visited_vertices = 0;
     uint64_t traversed_edges = 0;
 
@@ -41,22 +41,22 @@ struct BfsResult {
     }
 };
 
-// Populate results starting from Distances
+// Populate results starting from distances
 void fill_stats(const Graph& graph, BfsResult& result);
 
 // Utilites to quickly verified algorithm's results
 struct VerifyReport {
     bool ok = true;
     size_t mismatch_count = 0;
-    VertexId first_mismatch_vertex = INVALID_VERTEX;
-    Distance expected = UNVISITED;
-    Distance actual = UNVISITED;
+    vertex_t first_mismatch_vertex = INVALID_VERTEX;
+    level_t expected = UNVISITED;
+    level_t actual = UNVISITED;
 };
 
-VerifyReport verify_distances(const std::vector<Distance>& expected, const std::vector<Distance>& actual);
+VerifyReport verify_distances(const std::vector<level_t>& expected, const std::vector<level_t>& actual);
 
 // Utilities for registering the algorithms dynamically
-using BfsFunc = std::function<BfsResult(const Graph&, VertexId, const BfsConfig&)>;
+using BfsFunc = std::function<BfsResult(const Graph&, vertex_t, const BfsConfig&)>;
 
 struct BfsAlgoEntry {
     std::string name;
@@ -84,6 +84,6 @@ struct BfsAlgoRegistrar {
 };
 
 // Reference sequential
-BfsResult bfs_sequential(const Graph& graph, VertexId source, const BfsConfig& cfg = {});
+BfsResult bfs_sequential(const Graph& graph, vertex_t source, const BfsConfig& cfg = {});
 
 } // namespace bfs
